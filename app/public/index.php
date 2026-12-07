@@ -13,6 +13,10 @@ use App\Logger;
 use App\Router;
 use App\Session\SessionManager;
 
+// ========================================
+// ИНИЦИАЛИЗАЦИЯ ПРИЛОЖЕНИЯ
+// ========================================
+
 Database::bootEloquent();
 
 $logger = Logger::get();
@@ -23,6 +27,11 @@ $path = parse_url($uri, PHP_URL_PATH) ?: '/';
 
 $isApi = str_starts_with($path, '/api/');
 
+// ========================================
+// СЕССИИ
+// ========================================
+
+// Не создаём сессии для Prometheus
 if ($path !== '/metrics') {
     SessionManager::start();
 
@@ -35,12 +44,19 @@ if ($path !== '/metrics') {
         bin2hex(random_bytes(32));
 }
 
+// ========================================
+// ЛОГИРОВАНИЕ ВХОДЯЩЕГО ЗАПРОСА
+// ========================================
+
 $logger->info('Incoming HTTP request', [
     'method' => $method,
     'uri' => $uri,
 ]);
 
-// Защита API от CSRF
+// ========================================
+// CSRF-ЗАЩИТА API
+// ========================================
+
 if ($isApi && $method === 'POST') {
     $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
 
@@ -53,73 +69,215 @@ if ($isApi && $method === 'POST') {
             'is_successful' => false,
             'time' => date(DATE_ATOM),
             'error' => 'Invalid CSRF token',
+        ], JSON_UNESCAPED_UNICODE);
+
+        $logger->warning('Invalid CSRF token', [
+            'method' => $method,
+            'uri' => $uri,
         ]);
 
         exit;
     }
 }
 
+// ========================================
+// ИНИЦИАЛИЗАЦИЯ МАРШРУТИЗАТОРА
+// ========================================
+
 $router = new Router();
 
 // ========================================
-// СТАРЫЕ МАРШРУТЫ
+// СТАРЫЕ МАРШРУТЫ LOCAL ZOO
 // ========================================
 
-$router->get('/', [HomeController::class, 'index']);
-$router->post('/', [HomeController::class, 'store']);
-$router->post('/notes', [HomeController::class, 'store']);
+$router->get(
+    '/',
+    [HomeController::class, 'index']
+);
 
-$router->get('/metrics', [MetricsController::class, 'index']);
+$router->post(
+    '/',
+    [HomeController::class, 'store']
+);
+
+$router->post(
+    '/notes',
+    [HomeController::class, 'store']
+);
 
 // ========================================
-// АВТОРИЗАЦИЯ ИЗ ПРЕДЫДУЩЕГО ДЗ
+// МОНИТОРИНГ PROMETHEUS
 // ========================================
 
-$router->get('/register', [FrontendController::class, 'showRegister']);
-$router->post('/register', [FrontendController::class, 'register']);
+$router->get(
+    '/metrics',
+    [MetricsController::class, 'index']
+);
 
-$router->get('/login', [FrontendController::class, 'showLogin']);
-$router->post('/login', [FrontendController::class, 'login']);
+// ========================================
+// СТАРЫЕ PHP-СТРАНИЦЫ АВТОРИЗАЦИИ
+// ========================================
 
-$router->get('/account', [FrontendController::class, 'account']);
-$router->post('/logout', [FrontendController::class, 'logout']);
+$router->get(
+    '/register',
+    [FrontendController::class, 'showRegister']
+);
+
+$router->post(
+    '/register',
+    [FrontendController::class, 'register']
+);
+
+$router->get(
+    '/login',
+    [FrontendController::class, 'showLogin']
+);
+
+$router->post(
+    '/login',
+    [FrontendController::class, 'login']
+);
+
+$router->get(
+    '/account',
+    [FrontendController::class, 'account']
+);
+
+$router->post(
+    '/logout',
+    [FrontendController::class, 'logout']
+);
 
 // ========================================
 // API АВТОРИЗАЦИИ ДЛЯ REACT FRONTEND
 // ========================================
 
-$router->get('/api/frontend/csrf', [ApiController::class, 'csrf']);
-$router->get('/api/frontend/user', [ApiController::class, 'user']);
+// Получение CSRF-токена
+$router->get(
+    '/api/frontend/csrf',
+    [ApiController::class, 'csrf']
+);
 
-$router->post('/api/frontend/register', [ApiController::class, 'register']);
-$router->post('/api/frontend/login', [ApiController::class, 'login']);
-$router->post('/api/frontend/logout', [ApiController::class, 'logout']);
+// Получение текущего пользователя
+$router->get(
+    '/api/frontend/user',
+    [ApiController::class, 'user']
+);
+
+// Регистрация
+$router->post(
+    '/api/frontend/register',
+    [ApiController::class, 'register']
+);
+
+// Авторизация
+$router->post(
+    '/api/frontend/login',
+    [ApiController::class, 'login']
+);
+
+// Выход из аккаунта
+$router->post(
+    '/api/frontend/logout',
+    [ApiController::class, 'logout']
+);
 
 // ========================================
-// API ДОСОК
+// API ДОСОК — CRUD
 // ========================================
 
-$router->get('/api/frontend/boards', [ApiController::class, 'boards']);
+// Получение списка досок
+$router->get(
+    '/api/frontend/boards',
+    [ApiController::class, 'boards']
+);
 
-$router->post('/api/frontend/createBoard', [ApiController::class, 'createBoard']);
+// Создание доски
+$router->post(
+    '/api/frontend/createBoard',
+    [ApiController::class, 'createBoard']
+);
 
-$router->post('/api/frontend/editBoard', [ApiController::class, 'editBoard']);
+// Редактирование доски
+$router->post(
+    '/api/frontend/editBoard',
+    [ApiController::class, 'editBoard']
+);
 
-$router->post('/api/frontend/deleteBoard', [ApiController::class, 'deleteBoard']);
+// Удаление доски
+$router->post(
+    '/api/frontend/deleteBoard',
+    [ApiController::class, 'deleteBoard']
+);
 
 // ========================================
-// API КОЛОНОК
+// API КОЛОНОК — CRUD
 // ========================================
 
-$router->get('/api/frontend/boardColumns', [ApiController::class, 'columns']);
+// Получение колонок доски
+$router->get(
+    '/api/frontend/boardColumns',
+    [ApiController::class, 'columns']
+);
 
-$router->post('/api/frontend/createBoardColumn', [ApiController::class, 'createColumn']);
+// Создание колонки
+$router->post(
+    '/api/frontend/createBoardColumn',
+    [ApiController::class, 'createColumn']
+);
 
-$router->post('/api/frontend/editBoardColumn', [ApiController::class, 'editColumn']);
+// Редактирование колонки
+$router->post(
+    '/api/frontend/editBoardColumn',
+    [ApiController::class, 'editColumn']
+);
 
-$router->post('/api/frontend/deleteBoardColumn', [ApiController::class, 'deleteColumn']);
+// Удаление колонки
+$router->post(
+    '/api/frontend/deleteBoardColumn',
+    [ApiController::class, 'deleteColumn']
+);
 
-$router->post('/api/frontend/moveBoardColumn', [ApiController::class, 'moveColumn']);
+// Перемещение колонки влево или вправо
+$router->post(
+    '/api/frontend/moveBoardColumn',
+    [ApiController::class, 'moveColumn']
+);
+
+// ========================================
+// API КАРТОЧЕК — CRUD
+// ========================================
+
+// Получение всех карточек доски
+$router->get(
+    '/api/frontend/cards',
+    [ApiController::class, 'cards']
+);
+
+// Создание карточки
+$router->post(
+    '/api/frontend/create-card',
+    [ApiController::class, 'createCard']
+);
+
+// Редактирование карточки
+$router->post(
+    '/api/frontend/edit-card',
+    [ApiController::class, 'editCard']
+);
+
+// Удаление карточки
+$router->post(
+    '/api/frontend/delete-card',
+    [ApiController::class, 'deleteCard']
+);
+
+// Перемещение карточки внутри колонки
+// или между колонками
+$router->post(
+    '/api/frontend/move-card',
+    [ApiController::class, 'moveCard']
+);
 
 // ========================================
 // ВЫПОЛНЕНИЕ ЗАПРОСА
@@ -129,6 +287,8 @@ try {
     $router->dispatch($method, $uri);
 
     $logger->info('Outgoing HTTP response', [
+        'method' => $method,
+        'uri' => $uri,
         'status' => http_response_code(),
     ]);
 
@@ -137,7 +297,10 @@ try {
 
     $logger->error('Request processing failed', [
         'message' => $e->getMessage(),
+        'method' => $method,
         'uri' => $uri,
+        'file' => $e->getFile(),
+        'line' => $e->getLine(),
     ]);
 
     http_response_code($status);
@@ -151,8 +314,11 @@ try {
             'error' => $status === 400
                 ? 'Invalid JSON'
                 : 'Internal Server Error',
-        ]);
+        ], JSON_UNESCAPED_UNICODE);
+
     } else {
+        header('Content-Type: text/plain; charset=utf-8');
+
         echo 'Внутренняя ошибка сервера';
     }
 }

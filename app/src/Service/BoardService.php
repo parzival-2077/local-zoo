@@ -180,8 +180,9 @@ final class BoardService
     private function normalizePositions(Board $board): void
     {
         $columns = $board->columns()
+            ->orderBy('ordinal_position')
             ->orderBy('column_id')
-            ->get();
+        ->get();
 
         foreach ($columns as $position => $column) {
             $column->ordinal_position = $position;

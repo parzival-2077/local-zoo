@@ -34,6 +34,19 @@ final class ParameterValidator implements ValidatorInterface
                 true
             ),
 
+            'position' => (
+                    is_int($value) || is_string($value)
+            ) && filter_var(
+                $value,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 0]]
+            ) !== false,
+
+            'content' => $value === null || (
+                is_string($value)
+                && mb_strlen($value) <= 10000
+            ),
+
             default => false,
         };
 

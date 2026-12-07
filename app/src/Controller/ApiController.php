@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 namespace App\Controller;
-
+use App\Request\CardRequest;
 use App\Auth\AuthService;
 use App\Request\LoginRequest;
 use App\Request\RegisterRequest;
@@ -191,4 +191,56 @@ final class ApiController extends AbstractController
     {
         $this->boardAction('moveColumn');
     }
+
+
+
+    private function cardAction(string $action): void
+        {
+        $auth = new AuthService();
+
+        if ($auth->currentUser() === null) {
+            $this->respond(
+                RequestResponse::fail(
+                    'Необходимо авторизоваться'
+                ),
+                401
+            );
+
+            return;
+        }
+
+        $result = (new CardRequest(
+            $this->input(),
+            $action,
+            $auth
+        ))->execute();
+
+        $this->respond($result);
+    }
+
+    public function cards(): void
+    {
+        $this->cardAction('cards');
+    }
+
+    public function createCard(): void
+    {
+        $this->cardAction('createCard');
+    }
+
+    public function editCard(): void
+    {
+        $this->cardAction('editCard');
+    }
+
+    public function deleteCard(): void
+    {
+        $this->cardAction('deleteCard');
+    }
+
+    public function moveCard(): void
+    {
+        $this->cardAction('moveCard');
+    }
+
 }
